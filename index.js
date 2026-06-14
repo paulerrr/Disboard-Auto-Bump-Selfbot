@@ -65,9 +65,10 @@ function log(server, account, msg) {
 
 function scheduleNextBump(server, delayMs) {
     if (server.nextBumpTimer) clearTimeout(server.nextBumpTimer)
-    const jitter = Math.floor(Math.random() * 30 * 60 * 1000)  // up to 30 min jitter
+    const jitter = Math.floor(Math.random() * 60 * 60 * 1000)  // up to 1 hour jitter
     const total  = delayMs + jitter
-    console.log(`[Server ${server.index + 1}] Next bump in ${Math.ceil(total / 60000)} minutes.`)
+    const bumpAt = new Date(Date.now() + total).toLocaleTimeString()
+    console.log(`[Server ${server.index + 1}] Next bump in ${Math.ceil(total / 60000)} minutes (at ${bumpAt}).`)
     server.nextBumpTimer = setTimeout(() => bumpServer(server), total)
 }
 
@@ -110,6 +111,7 @@ async function bumpServer(server) {
         server.serverReadyAt = Date.now() + SERVER_COOLDOWN_MS
         saveState()
         log(server, account, 'Bump sent!')
+        scheduleNextBump(server, SERVER_COOLDOWN_MS)
     } catch (err) {
         log(server, account, `Bump failed: ${err.message}`)
         scheduleNextBump(server, SERVER_COOLDOWN_MS)
