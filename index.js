@@ -145,6 +145,11 @@ async function bumpServer(server, serviceName) {
         log(server, account, `[${serviceName}] Bump send failed (attempt ${st.attempts}): ${err.message}`)
     }
 
+    // The reply can arrive while we're still awaiting the send. If it already
+    // committed a real cooldown (readyAt now in the future) it has also scheduled
+    // the next bump, so don't clobber that with a retry timer.
+    if (Date.now() < st.readyAt) return
+
     // The service's reply (handleServiceMessage) commits the real cooldown on success.
     // If none arrives, retry shortly — but back off after MAX_ATTEMPTS to avoid spamming.
     if (st.attempts >= MAX_ATTEMPTS) {

@@ -22,7 +22,7 @@ BUMP_CHANNELS=
 
 > Single-value `TOKEN` / `BUMP_CHANNEL` are still accepted as a fallback.
 
-Cooldowns are persisted to **state.json**, so restarting the bot won't reset timers or cause premature re-bumps.
+Each bump waits for the service to confirm (or report its remaining cooldown) before scheduling the next one, retrying only if no reply arrives. Cooldowns are persisted to **state.json**, so restarting the bot won't reset timers or cause premature re-bumps.
 
 # Running
 
