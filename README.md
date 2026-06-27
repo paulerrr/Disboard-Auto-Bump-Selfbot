@@ -1,7 +1,7 @@
 # Discord Auto Bump Selfbot
 [<img src="https://img.shields.io/github/license/appu1232/Discord-Selfbot.svg">](https://github.com/MonkoTubeYT/Disboard-Auto-Bump-Selfbot/blob/main/LICENSE)
 
-A selfbot that automatically bumps on Disboard.
+A selfbot that automatically bumps on **Disboard** (every 2 hours) and **Discadia** (every 24 hours). Each configured channel is bumped on both services independently, on their own cooldowns.
 # WARNING
 Selfbots are against Discord's Terms of Service.
 Which can be found at https://discord.com/guidelines and https://discord.com/terms
@@ -11,14 +11,32 @@ This code is strictly educational.
 I am not liable for any accounts that get moderated by Discord due to the use of this selfbot.
 
 # Setup
-Open **.env**:
+Copy **.env.example** to **.env** and fill it in:
 ```
-TOKEN=
-BUMP_CHANNEL=
+TOKENS=
+BUMP_CHANNELS=
 ```
-Paste your alt-account token to the end of **TOKEN=**
+**TOKENS** — one or more alt-account user tokens, comma-separated for multiple accounts. Bumps are spread across accounts (least-recently-used first).
 
-Paste the ID of the channel that you want the bot to send **/bump** in to the end of **BUMP_CHANNEL=**
+**BUMP_CHANNELS** — one or more channel IDs to send **/bump** in, comma-separated for multiple servers. Each channel is bumped on every service independently.
+
+> Single-value `TOKEN` / `BUMP_CHANNEL` are still accepted as a fallback.
+
+Cooldowns are persisted to **state.json**, so restarting the bot won't reset timers or cause premature re-bumps.
+
+# Running
+
+With Docker (recommended):
+```
+docker compose up -d --build
+```
+The container restarts automatically and mounts **state.json** so cooldowns survive restarts. Set the timezone in **docker-compose.yml** (`TZ`).
+
+Without Docker:
+```
+npm ci
+npm start
+```
 
 # How to get user token
 1. Open Discord
