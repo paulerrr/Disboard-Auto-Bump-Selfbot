@@ -24,6 +24,12 @@ BUMP_CHANNELS=
 
 Each bump waits for the service to confirm (or report its remaining cooldown) before scheduling the next one, retrying only if no reply arrives. Cooldowns are persisted to **state.json**, so restarting the bot won't reset timers or cause premature re-bumps.
 
+Anti-detection measures:
+- Up to 1 hour of random jitter on bump scheduling
+- 3–15 second human-like delay before each slash command
+- Staggered account logins (5–15 seconds apart)
+- Reconnect-safe event handling (no duplicate bumps on WebSocket drops)
+
 # Running
 
 With Docker (recommended):

@@ -137,6 +137,8 @@ async function bumpServer(server, serviceName) {
 
     st.attempts++
     try {
+        // Small human-like delay before sending
+        await new Promise(r => setTimeout(r, 3000 + Math.floor(Math.random() * 12000)))
         await channel.sendSlash(service.id, service.command)
         account.userReadyAt[serviceName] = Date.now() + service.userCooldownMs
         saveState()
@@ -221,8 +223,35 @@ function handleServiceMessage(server, serviceName, content) {
 }
 
 let readyCount = 0
+let initialBumpsDone = false
+
+// Route bump-bot messages to the correct server tracker by service.
+// Registered once per client (outside `ready`) to avoid listener stacking on reconnect.
+const routeBotMessage = (message) => {
+    if (!message?.author) return
+    const serviceName = SERVICE_BY_BOTID[message.author.id]
+    if (!serviceName) {
+        const inBumpChannel = servers.some(s => s.channelId === message.channelId)
+        if (inBumpChannel && (message.author.bot || message.applicationId || message.webhookId)) {
+            console.log(`[diag] Unmatched message in bump channel — author.id=${message.author.id} applicationId=${message.applicationId} webhookId=${message.webhookId} tag=${message.author.tag}: ${messageText(message).slice(0, 100)}`)
+        }
+        return
+    }
+    const server = servers.find(s => s.channelId === message.channelId)
+    if (server) handleServiceMessage(server, serviceName, messageText(message))
+}
 
 accounts.forEach((account) => {
+    // Attach listeners once per client, outside `ready`, so reconnects don't stack them
+    account.client.on('messageCreate', routeBotMessage)
+    account.client.on('messageUpdate', (_oldMessage, newMessage) => routeBotMessage(newMessage))
+    account.client.on('interactionCreate', (interaction) => {
+        const serviceName = SERVICE_BY_BOTID[interaction.applicationId]
+        if (!serviceName) return
+        const server = servers.find(s => s.channelId === interaction.channelId)
+        if (server) handleServiceMessage(server, serviceName, interaction.content ?? '')
+    })
+
     account.client.on('ready', async () => {
         account.tag = account.client.user.tag
         console.log(`[Account ${account.index + 1}] Logged in as ${account.tag}`)
@@ -236,45 +265,24 @@ accounts.forEach((account) => {
             }
         }
 
-        // Route bump-bot messages to the correct server tracker by service
-        // Services like Discadia defer the slash command (an empty "thinking"
-        // message arrives via messageCreate) and then EDIT it with the real
-        // result, which only arrives via messageUpdate. Route both events through
-        // the same handler so the confirmation is never missed.
-        const routeBotMessage = (message) => {
-            if (!message?.author) return
-            const serviceName = SERVICE_BY_BOTID[message.author.id]
-            if (!serviceName) {
-                // Diagnostic: a bot/app posted in a bump channel but under an ID we
-                // don't recognise. Log it so the real ID can be mapped.
-                const inBumpChannel = servers.some(s => s.channelId === message.channelId)
-                if (inBumpChannel && (message.author.bot || message.applicationId || message.webhookId)) {
-                    console.log(`[diag] Unmatched message in bump channel — author.id=${message.author.id} applicationId=${message.applicationId} webhookId=${message.webhookId} tag=${message.author.tag}: ${messageText(message).slice(0, 100)}`)
-                }
-                return
-            }
-            const server = servers.find(s => s.channelId === message.channelId)
-            if (server) handleServiceMessage(server, serviceName, messageText(message))
-        }
-
-        account.client.on('messageCreate', routeBotMessage)
-        account.client.on('messageUpdate', (_oldMessage, newMessage) => routeBotMessage(newMessage))
-
-        account.client.on('interactionCreate', (interaction) => {
-            const serviceName = SERVICE_BY_BOTID[interaction.applicationId]
-            if (!serviceName) return
-            const server = servers.find(s => s.channelId === interaction.channelId)
-            if (server) handleServiceMessage(server, serviceName, interaction.content ?? '')
-        })
-
         readyCount++
-        if (readyCount === accounts.length) {
+        if (readyCount === accounts.length && !initialBumpsDone) {
+            initialBumpsDone = true
             console.log(`All ${accounts.length} account(s) ready across ${servers.length} server(s). Bumping on: ${SERVICE_NAMES.join(', ')}.`)
             servers.forEach(server => {
                 SERVICE_NAMES.forEach(serviceName => bumpServer(server, serviceName))
             })
         }
     })
-
-    account.client.login(account.token)
 })
+
+// Stagger logins to avoid all accounts connecting from the same IP at once
+;(async () => {
+    for (const account of accounts) {
+        account.client.login(account.token)
+        if (account.index < accounts.length - 1) {
+            const stagger = 5000 + Math.floor(Math.random() * 10000)
+            await new Promise(r => setTimeout(r, stagger))
+        }
+    }
+})()
